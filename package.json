@@ -1,0 +1,14 @@
+{
+  "name": "hometaste-exchange",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "python manage.py dev",
+    "seed": "python manage.py seed",
+    "reset": "python manage.py reset",
+    "test": "python manage.py test",
+    "build": "tsc --noEmit && vite build"
+  },
+  "dependencies": {"react":"^19.1.0","react-dom":"^19.1.0"},
+  "devDependencies": {"vite":"^7.0.0","typescript":"^5.8.0","@types/react":"^19.1.0","@types/react-dom":"^19.1.0","playwright":"^1.53.0"}
+}
