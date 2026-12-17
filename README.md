@@ -61,6 +61,10 @@ The server reads the following from process environment variables or a local `.e
 
 The server negotiates MCP over HTTP and discovers tool schemas at runtime. The only allowed calls are get_addresses, search_restaurants, search_menu and get_restaurant_menu. Discovery runs only from Compare. Unsupported schemas, non-JSON content, missing results, timeouts or errors return labelled fixture alternatives. The adapter accepts explicit paise fields and treats unqualified menu prices below 1,000 as rupees. Alternative prices may exclude fees. Comparison snapshots expire after five minutes and are signed by the server. Submitted choices and alternatives persist in the app database.
 
+## Render demo
+
+The Render Blueprint builds the Vite frontend and serves it with FastAPI. It provisions a free web service and a free PostgreSQL database in Singapore, and generates `HT_DEMO_PASSWORD` in the web service's Environment settings. Open the service URL and sign in as `demo` with this password. Both services use the free tier. Render free databases expire after 30 days.
+
 ## Vercel demo
 
 The FastAPI preset builds and serves the Vite frontend and backend from one origin. Connect a dedicated Neon database and set its connection string as `DATABASE_URL` or `POSTGRES_URL`. Set `HT_DEMO_PASSWORD` to a random password of at least 24 ASCII characters. Sign in as `demo`. Keep both variables in Vercel environment settings. Configure preview and production with separate databases if both are used. The deploy starts with its own demo records and applies migrations before serving requests.

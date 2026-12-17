@@ -22,11 +22,12 @@ async def lifespan(app):
         raise RuntimeError("Set DATABASE_URL to the hosted PostgreSQL database")
     if len(password) < 24 or not password.isascii() or not password.isprintable():
         raise RuntimeError("Set HT_DEMO_PASSWORD to a random password of at least 24 ASCII characters")
-    app.state.login_token = base64.b64encode(f"demo:{password}".encode("ascii"))
+    login_token = base64.b64encode(f"demo:{password}".encode("ascii"))
     target = db.postgres_engine(url)
     try:
         await asyncio.to_thread(db.bootstrap_postgres, target, seed)
         db.engine = target
+        app.state.login_token = login_token
         yield
     finally:
         target.dispose()
@@ -39,6 +40,8 @@ app.include_router(local_api.router)
 
 @app.middleware("http")
 async def require_demo_login(request: Request, call_next):
+    if request.method in {"GET", "HEAD"} and request.url.path == "/healthz":
+        return await call_next(request)
     scheme, _, credentials = request.headers.get("Authorization", "").partition(" ")
     token = getattr(app.state, "login_token", b"")
     if not token or scheme.lower() != "basic" or not compare_digest(credentials.encode(), token):
@@ -49,6 +52,12 @@ async def require_demo_login(request: Request, call_next):
     response = await call_next(request)
     response.headers["Cache-Control"] = "private, no-store"
     return response
+
+
+@app.get("/healthz")
+def health():
+    ready = bool(getattr(app.state, "login_token", b""))
+    return PlainTextResponse("ok" if ready else "starting", status_code=200 if ready else 503)
 
 
 app.mount("/", StaticFiles(directory=Path(__file__).resolve().parent / "dist", html=True, check_dir=False))

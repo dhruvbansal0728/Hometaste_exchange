@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: hometaste-exchange
+    runtime: python
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: python -m pip install -r requirements.txt && npm ci --no-audit --no-fund && npm run build
+    startCommand: uvicorn app:app --host 0.0.0.0 --port "${PORT:-10000}"
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: hometaste-exchange-db
+          property: connectionString
+      - key: HT_DEMO_PASSWORD
+        generateValue: true
+      - key: NODE_VERSION
+        value: "24.17.0"
+
+databases:
+  - name: hometaste-exchange-db
+    databaseName: hometaste
+    plan: free
+    region: singapore
+    ipAllowList: []
