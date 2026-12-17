@@ -1,14 +1,20 @@
 """Consumer discovery only. No generic method or tool is exposed to the UI."""
+import base64
+import binascii
+import hmac
 import http.client
 import json
 import os
+import secrets
 import time
 from pathlib import Path
 from urllib.parse import urlsplit
-from typing import Literal
+from typing import Annotated, Literal
+
+from pydantic import Field
 
 from .access import scoped_launch, parts
-from .contracts import Target, Text
+from .contracts import Target
 from .db import get, require, row, save
 from .models import Choice, User, uid
 
@@ -188,10 +194,31 @@ def fetch(dish):
     return fixtures(dish.art), "Fixture data", reason
 
 
-# Short-lived comparison tokens keep the client from substituting a price or provider.
-from threading import Lock
-_cache = {}
-_lock = Lock()
+# Signed snapshots can be read by any instance while protecting the displayed prices.
+_local_key = secrets.token_bytes(32)
+
+
+def signature(payload):
+    password = os.environ.get("HT_DEMO_PASSWORD")
+    key = password.encode() if password else _local_key
+    return hmac.digest(key, b"comparison:" + payload, "sha256")
+
+
+def comparison_token(user_id, launch_id, options):
+    payload = json.dumps([int(time.time())+300, user_id, launch_id, options],
+                         separators=(",", ":")).encode()
+    return base64.urlsafe_b64encode(signature(payload) + payload).decode("ascii")
+
+
+def token_snapshot(token):
+    try:
+        signed = base64.b64decode(token, altchars=b"-_", validate=True)
+    except (binascii.Error, ValueError):
+        return None
+    provided, payload = signed[:32], signed[32:]
+    if hmac.compare_digest(provided, signature(payload)):
+        return json.loads(payload)
+    return None
 
 
 def compare(db, user, key):
@@ -205,23 +232,17 @@ def compare(db, user, key):
                         origin="SIMULATED"))
     for item, code, label in zip(options,"ABC",["Local substitute","Generic regional","Source-approved"]):
         item.update(key=code,kind=label)
-    token = uid()
-    with _lock:
-        for old in list(_cache):
-            if _cache[old][0]<=time.monotonic():
-                _cache.pop(old)
-        _cache[token]=(time.monotonic()+300,user.id,launch.id,options)
+    token = comparison_token(user.id, launch.id, options)
     return dict(options=options,token=token,provider=provider,status=status)
 
 
 class Selection(Target):
-    token: Text
+    token: Annotated[str, Field(min_length=1, max_length=4096)]
     option: Literal["A","B","C","NONE"]
 
 
 def choose(db,user,body):
     launch = scoped_launch(db,user,body.id)
-    with _lock:
-        data = _cache.get(body.token)
-    require(data and data[0]>time.monotonic() and data[1:3]==(user.id,launch.id),"COMPARISON_EXPIRED")
+    data = token_snapshot(body.token)
+    require(data and data[0]>time.time() and data[1:3]==[user.id,launch.id],"COMPARISON_EXPIRED")
     return row(save(db,Choice(student=user.id,launch=launch.id,alternatives=data[3],option=body.option)))

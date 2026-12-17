@@ -1,6 +1,6 @@
 # HomeTaste Exchange
 
-A private, loopback-only hackathon simulation. Students can try a named source dish prepared by a local host. All programme merchants, permissions, orders, fees, refunds and statements are fictional. Only optional alternative discovery can read live information. No deployment or purchase integration is included.
+A private hackathon simulation. Students can try a named source dish prepared by a local host. All programme merchants, permissions, orders, fees, refunds and statements are fictional. Only optional alternative discovery can read live information.
 
 ## Start locally
 
@@ -59,11 +59,17 @@ The server reads the following from process environment variables or a local `.e
 | SWIGGY_FOOD_ADDRESS_ID | Optional preferred discovery address. Defaults to the first returned address. |
 | HT_BROWSER | Browser test channel. Defaults to msedge. Set to chrome to use installed Chrome. |
 
-The server negotiates MCP over HTTP and discovers tool schemas at runtime. The only allowed calls are get_addresses, search_restaurants, search_menu and get_restaurant_menu. Discovery runs only from Compare. Unsupported schemas, non-JSON content, missing results, timeouts or errors return labelled fixture alternatives. The adapter accepts explicit paise fields and treats unqualified menu prices below 1,000 as rupees. Alternative prices may exclude fees. Comparison tokens last five minutes in server memory. Submitted choices and alternative snapshots persist in SQLite.
+The server negotiates MCP over HTTP and discovers tool schemas at runtime. The only allowed calls are get_addresses, search_restaurants, search_menu and get_restaurant_menu. Discovery runs only from Compare. Unsupported schemas, non-JSON content, missing results, timeouts or errors return labelled fixture alternatives. The adapter accepts explicit paise fields and treats unqualified menu prices below 1,000 as rupees. Alternative prices may exclude fees. Comparison snapshots expire after five minutes and are signed by the server. Submitted choices and alternatives persist in the app database.
+
+## Vercel demo
+
+The FastAPI preset builds and serves the Vite frontend and backend from one origin. Connect a dedicated Neon database and set its connection string as `DATABASE_URL` or `POSTGRES_URL`. Set `HT_DEMO_PASSWORD` to a random password of at least 24 ASCII characters. Sign in as `demo`. Keep both variables in Vercel environment settings. Configure preview and production with separate databases if both are used. The deploy starts with its own demo records and applies migrations before serving requests.
+
+The PostgreSQL service uses a transaction lock to preserve the local single-writer behavior. Dashboard requests process expired holds and delayed payments on Vercel. Local development continues to run the two-second worker.
 
 ## Verification and known gaps
 
 - `make test` runs Python service, concurrency and loopback HTTP tests, TypeScript checking, a Vite build, and two Playwright scenarios against a separate loopback server. Run just the browser scenarios with `python manage.py browser`. Run the frontend build with `npm run build`. Tests use `.local/tests.db` and `.local/browser.db` and force fixture discovery in the browser. Desktop and mobile captures are written under `.local/`.
 - The browser tests cover the full order and refund path at 375px and operations blocking, pilot opening and economics at 1440px. The HTTP suite checks guessed IDs, roles, validation, recipe access and state transitions.
 - Live Swiggy discovery has only been tested with synthetic responses. An authenticated provider may return different schemas or price units. No user token or live provider response was available for verification.
-- The schema uses portable SQLAlchemy types and an Alembic revision. Only SQLite has been run. No PostgreSQL service is required or configured. No real identity, merchant integration, payment processing or settlement exists.
+- Local development uses SQLite without an external database. The Vercel configuration uses PostgreSQL. The deployment password restricts access to the shared demo, whose selectable roles remain fictional.

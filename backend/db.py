@@ -1,4 +1,5 @@
 from contextlib import contextmanager
+from pathlib import Path
 from uuid import UUID
 
 from alembic import command
@@ -6,6 +7,7 @@ from alembic.config import Config
 from fastapi import HTTPException
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy import create_engine, event, inspect, select
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from .models import Audit, User, uid
@@ -23,19 +25,50 @@ def engine_for(path):
 engine = engine_for(".local/home.db")
 
 
-def migrate(target):
+def postgres_engine(url):
+    address = make_url(url)
+    if address.get_backend_name() not in {"postgresql", "postgres"}:
+        raise ValueError("DATABASE_URL must be a PostgreSQL connection string")
+    return create_engine(address.set(drivername="postgresql+psycopg"), pool_pre_ping=True,
+                         pool_size=3, max_overflow=3,
+                         connect_args={"prepare_threshold": None, "connect_timeout": 10},
+                         hide_parameters=True)
+
+
+def lock_postgres_writes(connection):
+    # Match SQLite's single-writer behavior across Vercel Function instances.
+    connection.exec_driver_sql("SELECT pg_advisory_xact_lock(716189003621925101)")
+
+
+def upgrade(connection):
     config = Config()
-    config.set_main_option("script_location", "migrations")
+    config.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "migrations"))
+    config.attributes["connection"] = connection
+    command.upgrade(config, "head")
+
+
+def migrate(target):
     with target.begin() as connection:
-        config.attributes["connection"] = connection
-        command.upgrade(config, "head")
+        upgrade(connection)
+
+
+def bootstrap_postgres(target, seed):
+    with target.begin() as connection:
+        lock_postgres_writes(connection)
+        upgrade(connection)
+        with Session(bind=connection, join_transaction_mode="create_savepoint") as db, db.begin():
+            db.info["actor"] = "seed"
+            seed(db)
 
 
 @contextmanager
 def transaction(target=None, actor="system", write=True):
     with Session(target or engine, expire_on_commit=False) as db, db.begin():
-        if db.get_bind().dialect.name == "sqlite":
+        dialect = db.get_bind().dialect.name
+        if dialect == "sqlite":
             db.connection().exec_driver_sql("BEGIN IMMEDIATE" if write else "BEGIN")
+        elif dialect == "postgresql" and write:
+            lock_postgres_writes(db.connection())
         db.info["actor"] = actor
         yield db
 

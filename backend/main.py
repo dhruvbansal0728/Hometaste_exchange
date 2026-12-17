@@ -18,7 +18,11 @@ def sweep():
 
 
 @asynccontextmanager
-async def lifespan(_):
+async def lifespan(app):
+    if getattr(app.state, "serverless", False):
+        yield
+        return
+
     async def worker():
         while True:
             await asyncio.sleep(2)
@@ -136,6 +140,8 @@ def budget(body: launch.Budget, ctx=auth("ops")):
 
 @app.get("/api/workspace")
 def workspace(ctx=auth("student source host ops")):
+    if ctx[0].get_bind().dialect.name == "postgresql":
+        checkout.tick(ctx[0])
     return views.workspace(*ctx)
 
 

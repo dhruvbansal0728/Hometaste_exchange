@@ -1,0 +1,10 @@
+.cache
+.local
+.packages
+.git
+node_modules
+dist
+.env
+.env.*
+*.pdf
+**/__pycache__
