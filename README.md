@@ -63,7 +63,9 @@ The server negotiates MCP over HTTP and discovers tool schemas at runtime. The o
 
 ## Render demo
 
-The Render Blueprint builds the Vite frontend and serves it with FastAPI. It provisions a free web service and a free PostgreSQL database in Singapore, and generates `HT_DEMO_PASSWORD` in the web service's Environment settings. Open the service URL and sign in as `demo` with this password. Both services use the free tier. Render free databases expire after 30 days.
+The Render Blueprint builds the Vite frontend and serves it with FastAPI. It provisions a free web service and a free PostgreSQL database in Singapore, and generates `HT_DEMO_PASSWORD` in the web service's Environment settings. Render free databases expire after 30 days.
+
+By default, sign in as `demo` with the generated password. For temporary public access, set `HT_PUBLIC_DEMO=true` on the web service and deploy. Anyone with the link can use all demo roles and change shared data. To restore sign-in, remove `HT_PUBLIC_DEMO` or set it to `false` and redeploy. Keep `HT_DEMO_PASSWORD` in both modes because it also signs price comparisons.
 
 ## Vercel demo
 

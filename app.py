@@ -42,13 +42,14 @@ app.include_router(local_api.router)
 async def require_demo_login(request: Request, call_next):
     if request.method in {"GET", "HEAD"} and request.url.path == "/healthz":
         return await call_next(request)
-    scheme, _, credentials = request.headers.get("Authorization", "").partition(" ")
-    token = getattr(app.state, "login_token", b"")
-    if not token or scheme.lower() != "basic" or not compare_digest(credentials.encode(), token):
-        return PlainTextResponse("Sign in to the private demo", status_code=401, headers={
-            "WWW-Authenticate": 'Basic realm="HomeTaste Exchange"',
-            "Cache-Control": "no-store",
-        })
+    if os.environ.get("HT_PUBLIC_DEMO") != "true":
+        scheme, _, credentials = request.headers.get("Authorization", "").partition(" ")
+        token = getattr(app.state, "login_token", b"")
+        if not token or scheme.lower() != "basic" or not compare_digest(credentials.encode(), token):
+            return PlainTextResponse("Sign in to the private demo", status_code=401, headers={
+                "WWW-Authenticate": 'Basic realm="HomeTaste Exchange"',
+                "Cache-Control": "no-store",
+            })
     response = await call_next(request)
     response.headers["Cache-Control"] = "private, no-store"
     return response
